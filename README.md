@@ -7,7 +7,7 @@ Eight Grafana dashboards for [TeslaMate](https://github.com/teslamate-org/teslam
 
 ![Overview dashboard](screenshots/overview.png)
 
-> **Why "Ecos"?** It is the name of the author's car, on which these dashboards are built and tested.
+> **Why "Ecos"?** It is the name of the author's car, on which these dashboards are built and tested. Ecos is also the nickname of the author's daughter.
 
 **Version 3 is a redesign, not an update.** v2 had 7 dashboards and 91 panels, many of them tables and single numbers that repeated TeslaMate or each other. v3 has 8 dashboards and 79 panels, no tables and no bar charts, and every panel answers a stated question. v2 remains available on the [`v2` branch](../../tree/v2); see [Upgrading from v2](#upgrading-from-v2).
 
@@ -17,14 +17,14 @@ Every dashboard has the same shape: up to four headline numbers, each with its c
 
 | Dashboard | Questions it answers | Main chart |
 |-----------|----------------------|------------|
-| **Overview** | Is there anything I should look at? How did this period compare with the last? | Distance and charging cost per 100 km/mi, last 12 months |
-| **Battery** | How much capacity is left? How fast is it going? How far can I trust the estimate? | Capacity over time with an uncertainty band and software-update markers |
-| **Charging** | What do I pay, and where? How much energy and money is lost while charging and parking? Which DC charger is really fast? When do I charge? | Monthly cost by type (Home / Public AC / DC) |
-| **Range** | What range do I really get, and what should I expect at a given speed and temperature? What pushes my consumption up: speed, cold, short trips or hills? | Real range by average speed, one line per temperature band |
-| **Parking loss** | How much range disappears while parked, what does it cost, and why? | Range lost per day with the ten worst parks marked |
-| **Daily use** | How far do I drive in a day? Is the battery big enough? At what levels do I charge and park? | Share of driving days up to each daily distance |
-| **Seasons** | What does the worst time of year cost me in range and energy? | Monthly consumption against outside temperature |
-| **Battery report** | What can I show a buyer about this battery? A one-page summary with no locations, costs or driver data. | Capacity over time |
+| [**Overview**](screenshots/overview.png) | Is there anything I should look at? How did this period compare with the last? | Distance and charging cost per 100 km/mi, last 12 months |
+| [**Battery**](screenshots/battery.png) | How much capacity is left? How fast is it going? How far can I trust the estimate? | Capacity over time with an uncertainty band and software-update markers |
+| [**Charging**](screenshots/charging.png) | What do I pay, and where? How much energy and money is lost while charging and parking? Which DC charger is really fast? When do I charge? | Monthly cost by type (Home / Public AC / DC) |
+| [**Range**](screenshots/range.png) | What range do I really get, and what should I expect at a given speed and temperature? What pushes my consumption up: speed, cold, short trips or hills? | Real range by average speed, one line per temperature band |
+| [**Parking loss**](screenshots/drain.png) | How much range disappears while parked, what does it cost, and why? | Range lost per day with the ten worst parks marked |
+| [**Daily use**](screenshots/use.png) | How far do I drive in a day? Is the battery big enough? At what levels do I charge and park? | Share of driving days up to each daily distance |
+| [**Seasons**](screenshots/seasons.png) | What does the worst time of year cost me in range and energy? | Monthly consumption against outside temperature |
+| [**Battery report**](screenshots/report.png) | What can I show a buyer about this battery? A one-page summary with no locations, costs or driver data. | Capacity over time |
 
 <details>
 <summary><b>Screenshots of every dashboard</b></summary>
