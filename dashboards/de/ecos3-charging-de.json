@@ -396,7 +396,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\nchg AS (\n        SELECT cp.id, cp.start_date, cp.end_date, cp.geofence_id,\n               cp.charge_energy_added::float8 AS added,\n               GREATEST(cp.charge_energy_used, cp.charge_energy_added)::float8\n                 AS used,\n               cp.cost::float8 AS cost, cp.duration_min,\n               cp.outside_temp_avg AS temp,\n               cp.start_battery_level AS soc0, cp.end_battery_level AS soc1,\n               COALESCE(g.name, a.name, a.road, a.city, 'Unbekannt') AS place,\n               CASE WHEN k.is_dc THEN 'DC'\n                    WHEN cp.geofence_id IN ($home) THEN 'Home'\n                    ELSE 'Public AC' END AS kind\n        FROM charging_processes cp\n        LEFT JOIN geofences g ON g.id = cp.geofence_id\n        LEFT JOIN addresses a ON a.id = cp.address_id\n        LEFT JOIN LATERAL (\n          SELECT COALESCE(bool_or(fast_charger_present), false) AS is_dc\n          FROM charges WHERE charging_process_id = cp.id) k ON true\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added > 0)\nSELECT p.t1 AS time, m.* FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(cost) AS \"cost__$currency\" FROM chg WHERE start_date >= p.t0 AND start_date < p.t1) m ORDER BY p.n",
+          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\nchg AS (\n        SELECT cp.id, cp.start_date, cp.end_date, cp.geofence_id,\n               cp.charge_energy_added::float8 AS added,\n               GREATEST(cp.charge_energy_used, cp.charge_energy_added)::float8\n                 AS used,\n               cp.cost::float8 AS cost, cp.duration_min,\n               cp.outside_temp_avg AS temp,\n               cp.start_battery_level AS soc0, cp.end_battery_level AS soc1,\n               COALESCE(g.name, a.name, a.road, a.city, 'Unbekannt') AS place,\n               CASE WHEN k.is_dc THEN 'DC'\n                    WHEN cp.geofence_id IN ($home) THEN 'Home'\n                    ELSE 'Public AC' END AS kind\n        FROM charging_processes cp\n        LEFT JOIN geofences g ON g.id = cp.geofence_id\n        LEFT JOIN addresses a ON a.id = cp.address_id\n        LEFT JOIN LATERAL (\n          SELECT COALESCE(bool_or(fast_charger_present), false) AS is_dc\n          FROM charges WHERE charging_process_id = cp.id) k ON true\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added > 0),\nr AS (SELECT p.n, p.t1 AS time, m FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(cost) AS \"cost__$currency\" FROM chg WHERE start_date >= p.t0 AND start_date < p.t1) m)\nSELECT time, (m).* FROM r WHERE n = 2 OR EXISTS (\n  SELECT 1 FROM r WHERE n = 2 AND NOT (m IS NULL)) ORDER BY n",
           "refId": "A"
         }
       ],
@@ -490,7 +490,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -502,7 +502,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -706,7 +706,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\nchg AS (\n        SELECT cp.id, cp.start_date, cp.end_date, cp.geofence_id,\n               cp.charge_energy_added::float8 AS added,\n               GREATEST(cp.charge_energy_used, cp.charge_energy_added)::float8\n                 AS used,\n               cp.cost::float8 AS cost, cp.duration_min,\n               cp.outside_temp_avg AS temp,\n               cp.start_battery_level AS soc0, cp.end_battery_level AS soc1,\n               COALESCE(g.name, a.name, a.road, a.city, 'Unbekannt') AS place,\n               CASE WHEN k.is_dc THEN 'DC'\n                    WHEN cp.geofence_id IN ($home) THEN 'Home'\n                    ELSE 'Public AC' END AS kind\n        FROM charging_processes cp\n        LEFT JOIN geofences g ON g.id = cp.geofence_id\n        LEFT JOIN addresses a ON a.id = cp.address_id\n        LEFT JOIN LATERAL (\n          SELECT COALESCE(bool_or(fast_charger_present), false) AS is_dc\n          FROM charges WHERE charging_process_id = cp.id) k ON true\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added > 0)\nSELECT p.t1 AS time, m.* FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(cost) / NULLIF(SUM(used), 0) AS \"price__$currency\" FROM chg WHERE cost > 0 AND start_date >= p.t0 AND start_date < p.t1) m ORDER BY p.n",
+          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\nchg AS (\n        SELECT cp.id, cp.start_date, cp.end_date, cp.geofence_id,\n               cp.charge_energy_added::float8 AS added,\n               GREATEST(cp.charge_energy_used, cp.charge_energy_added)::float8\n                 AS used,\n               cp.cost::float8 AS cost, cp.duration_min,\n               cp.outside_temp_avg AS temp,\n               cp.start_battery_level AS soc0, cp.end_battery_level AS soc1,\n               COALESCE(g.name, a.name, a.road, a.city, 'Unbekannt') AS place,\n               CASE WHEN k.is_dc THEN 'DC'\n                    WHEN cp.geofence_id IN ($home) THEN 'Home'\n                    ELSE 'Public AC' END AS kind\n        FROM charging_processes cp\n        LEFT JOIN geofences g ON g.id = cp.geofence_id\n        LEFT JOIN addresses a ON a.id = cp.address_id\n        LEFT JOIN LATERAL (\n          SELECT COALESCE(bool_or(fast_charger_present), false) AS is_dc\n          FROM charges WHERE charging_process_id = cp.id) k ON true\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added > 0),\nr AS (SELECT p.n, p.t1 AS time, m FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(cost) / NULLIF(SUM(used), 0) AS \"price__$currency\" FROM chg WHERE cost > 0 AND start_date >= p.t0 AND start_date < p.t1) m)\nSELECT time, (m).* FROM r WHERE n = 2 OR EXISTS (\n  SELECT 1 FROM r WHERE n = 2 AND NOT (m IS NULL)) ORDER BY n",
           "refId": "A"
         }
       ],
@@ -800,7 +800,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -812,7 +812,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -1129,7 +1129,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -1141,7 +1141,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -1356,7 +1356,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\nchg AS (\n        SELECT cp.id, cp.start_date, cp.end_date, cp.geofence_id,\n               cp.charge_energy_added::float8 AS added,\n               GREATEST(cp.charge_energy_used, cp.charge_energy_added)::float8\n                 AS used,\n               cp.cost::float8 AS cost, cp.duration_min,\n               cp.outside_temp_avg AS temp,\n               cp.start_battery_level AS soc0, cp.end_battery_level AS soc1,\n               COALESCE(g.name, a.name, a.road, a.city, 'Unbekannt') AS place,\n               CASE WHEN k.is_dc THEN 'DC'\n                    WHEN cp.geofence_id IN ($home) THEN 'Home'\n                    ELSE 'Public AC' END AS kind\n        FROM charging_processes cp\n        LEFT JOIN geofences g ON g.id = cp.geofence_id\n        LEFT JOIN addresses a ON a.id = cp.address_id\n        LEFT JOIN LATERAL (\n          SELECT COALESCE(bool_or(fast_charger_present), false) AS is_dc\n          FROM charges WHERE charging_process_id = cp.id) k ON true\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added > 0)\nSELECT p.t1 AS time, m.* FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(used - added) AS lost FROM chg WHERE start_date >= p.t0 AND start_date < p.t1) m ORDER BY p.n",
+          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\nchg AS (\n        SELECT cp.id, cp.start_date, cp.end_date, cp.geofence_id,\n               cp.charge_energy_added::float8 AS added,\n               GREATEST(cp.charge_energy_used, cp.charge_energy_added)::float8\n                 AS used,\n               cp.cost::float8 AS cost, cp.duration_min,\n               cp.outside_temp_avg AS temp,\n               cp.start_battery_level AS soc0, cp.end_battery_level AS soc1,\n               COALESCE(g.name, a.name, a.road, a.city, 'Unbekannt') AS place,\n               CASE WHEN k.is_dc THEN 'DC'\n                    WHEN cp.geofence_id IN ($home) THEN 'Home'\n                    ELSE 'Public AC' END AS kind\n        FROM charging_processes cp\n        LEFT JOIN geofences g ON g.id = cp.geofence_id\n        LEFT JOIN addresses a ON a.id = cp.address_id\n        LEFT JOIN LATERAL (\n          SELECT COALESCE(bool_or(fast_charger_present), false) AS is_dc\n          FROM charges WHERE charging_process_id = cp.id) k ON true\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added > 0),\nr AS (SELECT p.n, p.t1 AS time, m FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(used - added) AS lost FROM chg WHERE start_date >= p.t0 AND start_date < p.t1) m)\nSELECT time, (m).* FROM r WHERE n = 2 OR EXISTS (\n  SELECT 1 FROM r WHERE n = 2 AND NOT (m IS NULL)) ORDER BY n",
           "refId": "A"
         }
       ],
@@ -1451,7 +1451,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -1463,7 +1463,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -1775,7 +1775,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -1787,7 +1787,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -2197,7 +2197,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -2209,7 +2209,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -2520,7 +2520,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -2532,7 +2532,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -2858,7 +2858,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "km/day"
+                    "value": "suffix: km/Tag"
                   }
                 ]
               },
@@ -2870,7 +2870,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "mi/day"
+                    "value": "suffix: mi/Tag"
                   }
                 ]
               },
@@ -3230,7 +3230,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "km/day"
+                    "value": "suffix: km/Tag"
                   }
                 ]
               },
@@ -3242,7 +3242,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "mi/day"
+                    "value": "suffix: mi/Tag"
                   }
                 ]
               },
@@ -3576,7 +3576,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "km/day"
+                    "value": "suffix: km/Tag"
                   }
                 ]
               },
@@ -3588,7 +3588,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "mi/day"
+                    "value": "suffix: mi/Tag"
                   }
                 ]
               },
@@ -3947,7 +3947,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "km/day"
+                    "value": "suffix: km/Tag"
                   }
                 ]
               },
@@ -3959,7 +3959,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "mi/day"
+                    "value": "suffix: mi/Tag"
                   }
                 ]
               },

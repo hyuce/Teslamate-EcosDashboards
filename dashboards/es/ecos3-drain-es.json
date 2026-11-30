@@ -414,7 +414,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\neff AS (\n        SELECT COALESCE(derived, car_eff)::float8 AS e FROM (\n          SELECT ROUND((cp.charge_energy_added / NULLIF(cp.end_rated_range_km\n                   - cp.start_rated_range_km, 0))::numeric, 3) AS derived,\n                 COUNT(*) AS n, cars.efficiency AS car_eff\n          FROM cars\n          LEFT JOIN charging_processes cp ON cp.car_id = cars.id\n            AND cp.duration_min > 10 AND cp.end_battery_level <= 95\n            AND cp.start_rated_range_km IS NOT NULL\n            AND cp.end_rated_range_km IS NOT NULL\n            AND cp.charge_energy_added > 0\n          WHERE cars.id = $car_id\n          GROUP BY 1, 3 ORDER BY 2 DESC, 1 LIMIT 1) x),\npark AS (\n        SELECT x.t0, x.t1, x.temp, x.geofence_id, x.address_id,\n               EXTRACT(EPOCH FROM (x.t1 - x.t0)) / 3600.0 AS hours,\n               GREATEST(x.p0 - x.p1, 0)::float8 AS loss_km,\n               (GREATEST(x.r0 - x.r1, 0) * eff.e)::float8 AS loss_kwh\n        FROM (\n          SELECT d.end_date AS t0, LEAD(d.start_date) OVER w AS t1,\n                 d.end_rated_range_km AS r0,\n                 LEAD(d.start_rated_range_km) OVER w AS r1,\n                 d.end_${preferred_range}_range_km AS p0,\n                 LEAD(d.start_${preferred_range}_range_km) OVER w AS p1,\n                 COALESCE((d.outside_temp_avg\n                   + LEAD(d.outside_temp_avg) OVER w) / 2,\n                   d.outside_temp_avg) AS temp,\n                 d.end_geofence_id AS geofence_id,\n                 d.end_address_id AS address_id\n          FROM drives d\n          WHERE d.car_id = $car_id AND d.end_date IS NOT NULL\n          WINDOW w AS (ORDER BY d.start_date)) x\n        CROSS JOIN eff\n        WHERE x.t1 IS NOT NULL AND x.r0 IS NOT NULL AND x.r1 IS NOT NULL\n          AND x.t1 - x.t0 BETWEEN interval '1 hour' AND interval '30 days'\n          AND NOT EXISTS (\n            SELECT 1 FROM charging_processes c\n            WHERE c.car_id = $car_id AND c.start_date < x.t1\n              AND COALESCE(c.end_date, c.start_date) > x.t0))\nSELECT p.t1 AS time, m.* FROM periods p\nCROSS JOIN LATERAL (SELECT convert_km((SUM(loss_km))::numeric, '$length_unit') * 24 / NULLIF(SUM(hours), 0)::numeric AS \"loss__${length_unit}_day\" FROM park WHERE t0 >= p.t0 AND t0 < p.t1) m ORDER BY p.n",
+          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\neff AS (\n        SELECT COALESCE(derived, car_eff)::float8 AS e FROM (\n          SELECT ROUND((cp.charge_energy_added / NULLIF(cp.end_rated_range_km\n                   - cp.start_rated_range_km, 0))::numeric, 3) AS derived,\n                 COUNT(*) AS n, cars.efficiency AS car_eff\n          FROM cars\n          LEFT JOIN charging_processes cp ON cp.car_id = cars.id\n            AND cp.duration_min > 10 AND cp.end_battery_level <= 95\n            AND cp.start_rated_range_km IS NOT NULL\n            AND cp.end_rated_range_km IS NOT NULL\n            AND cp.charge_energy_added > 0\n          WHERE cars.id = $car_id\n          GROUP BY 1, 3 ORDER BY 2 DESC, 1 LIMIT 1) x),\npark AS (\n        SELECT x.t0, x.t1, x.temp, x.geofence_id, x.address_id,\n               EXTRACT(EPOCH FROM (x.t1 - x.t0)) / 3600.0 AS hours,\n               GREATEST(x.p0 - x.p1, 0)::float8 AS loss_km,\n               (GREATEST(x.r0 - x.r1, 0) * eff.e)::float8 AS loss_kwh\n        FROM (\n          SELECT d.end_date AS t0, LEAD(d.start_date) OVER w AS t1,\n                 d.end_rated_range_km AS r0,\n                 LEAD(d.start_rated_range_km) OVER w AS r1,\n                 d.end_${preferred_range}_range_km AS p0,\n                 LEAD(d.start_${preferred_range}_range_km) OVER w AS p1,\n                 COALESCE((d.outside_temp_avg\n                   + LEAD(d.outside_temp_avg) OVER w) / 2,\n                   d.outside_temp_avg) AS temp,\n                 d.end_geofence_id AS geofence_id,\n                 d.end_address_id AS address_id\n          FROM drives d\n          WHERE d.car_id = $car_id AND d.end_date IS NOT NULL\n          WINDOW w AS (ORDER BY d.start_date)) x\n        CROSS JOIN eff\n        WHERE x.t1 IS NOT NULL AND x.r0 IS NOT NULL AND x.r1 IS NOT NULL\n          AND x.t1 - x.t0 BETWEEN interval '1 hour' AND interval '30 days'\n          AND NOT EXISTS (\n            SELECT 1 FROM charging_processes c\n            WHERE c.car_id = $car_id AND c.start_date < x.t1\n              AND COALESCE(c.end_date, c.start_date) > x.t0)),\nr AS (SELECT p.n, p.t1 AS time, m FROM periods p\nCROSS JOIN LATERAL (SELECT convert_km((SUM(loss_km))::numeric, '$length_unit') * 24 / NULLIF(SUM(hours), 0)::numeric AS \"loss__${length_unit}_day\" FROM park WHERE t0 >= p.t0 AND t0 < p.t1) m)\nSELECT time, (m).* FROM r WHERE n = 2 OR EXISTS (\n  SELECT 1 FROM r WHERE n = 2 AND NOT (m IS NULL)) ORDER BY n",
           "refId": "A"
         }
       ],
@@ -508,7 +508,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/día"
               }
             ]
           },
@@ -520,7 +520,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/día"
               }
             ]
           },
@@ -724,7 +724,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\neff AS (\n        SELECT COALESCE(derived, car_eff)::float8 AS e FROM (\n          SELECT ROUND((cp.charge_energy_added / NULLIF(cp.end_rated_range_km\n                   - cp.start_rated_range_km, 0))::numeric, 3) AS derived,\n                 COUNT(*) AS n, cars.efficiency AS car_eff\n          FROM cars\n          LEFT JOIN charging_processes cp ON cp.car_id = cars.id\n            AND cp.duration_min > 10 AND cp.end_battery_level <= 95\n            AND cp.start_rated_range_km IS NOT NULL\n            AND cp.end_rated_range_km IS NOT NULL\n            AND cp.charge_energy_added > 0\n          WHERE cars.id = $car_id\n          GROUP BY 1, 3 ORDER BY 2 DESC, 1 LIMIT 1) x),\npark AS (\n        SELECT x.t0, x.t1, x.temp, x.geofence_id, x.address_id,\n               EXTRACT(EPOCH FROM (x.t1 - x.t0)) / 3600.0 AS hours,\n               GREATEST(x.p0 - x.p1, 0)::float8 AS loss_km,\n               (GREATEST(x.r0 - x.r1, 0) * eff.e)::float8 AS loss_kwh\n        FROM (\n          SELECT d.end_date AS t0, LEAD(d.start_date) OVER w AS t1,\n                 d.end_rated_range_km AS r0,\n                 LEAD(d.start_rated_range_km) OVER w AS r1,\n                 d.end_${preferred_range}_range_km AS p0,\n                 LEAD(d.start_${preferred_range}_range_km) OVER w AS p1,\n                 COALESCE((d.outside_temp_avg\n                   + LEAD(d.outside_temp_avg) OVER w) / 2,\n                   d.outside_temp_avg) AS temp,\n                 d.end_geofence_id AS geofence_id,\n                 d.end_address_id AS address_id\n          FROM drives d\n          WHERE d.car_id = $car_id AND d.end_date IS NOT NULL\n          WINDOW w AS (ORDER BY d.start_date)) x\n        CROSS JOIN eff\n        WHERE x.t1 IS NOT NULL AND x.r0 IS NOT NULL AND x.r1 IS NOT NULL\n          AND x.t1 - x.t0 BETWEEN interval '1 hour' AND interval '30 days'\n          AND NOT EXISTS (\n            SELECT 1 FROM charging_processes c\n            WHERE c.car_id = $car_id AND c.start_date < x.t1\n              AND COALESCE(c.end_date, c.start_date) > x.t0)),\ncap AS (\n        SELECT cp.id, cp.end_date AS t, pos.odometer::float8 AS odo,\n               (c.rated_battery_range_km * eff.e * 100.0\n                 / c.usable_battery_level)::float8 AS cap\n        FROM charging_processes cp\n        CROSS JOIN eff\n        JOIN LATERAL (\n          SELECT rated_battery_range_km, usable_battery_level FROM charges\n          WHERE charging_process_id = cp.id AND usable_battery_level > 0\n            AND rated_battery_range_km IS NOT NULL\n          ORDER BY date DESC LIMIT 1) c ON true\n        LEFT JOIN positions pos ON pos.id = cp.position_id\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added >= eff.e * 100)\nSELECT p.t1 AS time, m.* FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(loss_kwh) * 24 / NULLIF(SUM(hours), 0) * 100 / NULLIF((SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY cap) FROM (SELECT cap FROM cap WHERE t <= p.t1 ORDER BY t DESC LIMIT 10) z), 0) AS pct FROM park WHERE t0 >= p.t0 AND t0 < p.t1) m ORDER BY p.n",
+          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\neff AS (\n        SELECT COALESCE(derived, car_eff)::float8 AS e FROM (\n          SELECT ROUND((cp.charge_energy_added / NULLIF(cp.end_rated_range_km\n                   - cp.start_rated_range_km, 0))::numeric, 3) AS derived,\n                 COUNT(*) AS n, cars.efficiency AS car_eff\n          FROM cars\n          LEFT JOIN charging_processes cp ON cp.car_id = cars.id\n            AND cp.duration_min > 10 AND cp.end_battery_level <= 95\n            AND cp.start_rated_range_km IS NOT NULL\n            AND cp.end_rated_range_km IS NOT NULL\n            AND cp.charge_energy_added > 0\n          WHERE cars.id = $car_id\n          GROUP BY 1, 3 ORDER BY 2 DESC, 1 LIMIT 1) x),\npark AS (\n        SELECT x.t0, x.t1, x.temp, x.geofence_id, x.address_id,\n               EXTRACT(EPOCH FROM (x.t1 - x.t0)) / 3600.0 AS hours,\n               GREATEST(x.p0 - x.p1, 0)::float8 AS loss_km,\n               (GREATEST(x.r0 - x.r1, 0) * eff.e)::float8 AS loss_kwh\n        FROM (\n          SELECT d.end_date AS t0, LEAD(d.start_date) OVER w AS t1,\n                 d.end_rated_range_km AS r0,\n                 LEAD(d.start_rated_range_km) OVER w AS r1,\n                 d.end_${preferred_range}_range_km AS p0,\n                 LEAD(d.start_${preferred_range}_range_km) OVER w AS p1,\n                 COALESCE((d.outside_temp_avg\n                   + LEAD(d.outside_temp_avg) OVER w) / 2,\n                   d.outside_temp_avg) AS temp,\n                 d.end_geofence_id AS geofence_id,\n                 d.end_address_id AS address_id\n          FROM drives d\n          WHERE d.car_id = $car_id AND d.end_date IS NOT NULL\n          WINDOW w AS (ORDER BY d.start_date)) x\n        CROSS JOIN eff\n        WHERE x.t1 IS NOT NULL AND x.r0 IS NOT NULL AND x.r1 IS NOT NULL\n          AND x.t1 - x.t0 BETWEEN interval '1 hour' AND interval '30 days'\n          AND NOT EXISTS (\n            SELECT 1 FROM charging_processes c\n            WHERE c.car_id = $car_id AND c.start_date < x.t1\n              AND COALESCE(c.end_date, c.start_date) > x.t0)),\ncap AS (\n        SELECT cp.id, cp.end_date AS t, pos.odometer::float8 AS odo,\n               (c.rated_battery_range_km * eff.e * 100.0\n                 / c.usable_battery_level)::float8 AS cap\n        FROM charging_processes cp\n        CROSS JOIN eff\n        JOIN LATERAL (\n          SELECT rated_battery_range_km, usable_battery_level FROM charges\n          WHERE charging_process_id = cp.id AND usable_battery_level > 0\n            AND rated_battery_range_km IS NOT NULL\n          ORDER BY date DESC LIMIT 1) c ON true\n        LEFT JOIN positions pos ON pos.id = cp.position_id\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added >= eff.e * 100),\nr AS (SELECT p.n, p.t1 AS time, m FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(loss_kwh) * 24 / NULLIF(SUM(hours), 0) * 100 / NULLIF((SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY cap) FROM (SELECT cap FROM cap WHERE t <= p.t1 ORDER BY t DESC LIMIT 10) z), 0) AS pct FROM park WHERE t0 >= p.t0 AND t0 < p.t1) m)\nSELECT time, (m).* FROM r WHERE n = 2 OR EXISTS (\n  SELECT 1 FROM r WHERE n = 2 AND NOT (m IS NULL)) ORDER BY n",
           "refId": "A"
         }
       ],
@@ -819,7 +819,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/día"
               }
             ]
           },
@@ -831,7 +831,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/día"
               }
             ]
           },
@@ -1035,7 +1035,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\neff AS (\n        SELECT COALESCE(derived, car_eff)::float8 AS e FROM (\n          SELECT ROUND((cp.charge_energy_added / NULLIF(cp.end_rated_range_km\n                   - cp.start_rated_range_km, 0))::numeric, 3) AS derived,\n                 COUNT(*) AS n, cars.efficiency AS car_eff\n          FROM cars\n          LEFT JOIN charging_processes cp ON cp.car_id = cars.id\n            AND cp.duration_min > 10 AND cp.end_battery_level <= 95\n            AND cp.start_rated_range_km IS NOT NULL\n            AND cp.end_rated_range_km IS NOT NULL\n            AND cp.charge_energy_added > 0\n          WHERE cars.id = $car_id\n          GROUP BY 1, 3 ORDER BY 2 DESC, 1 LIMIT 1) x),\npark AS (\n        SELECT x.t0, x.t1, x.temp, x.geofence_id, x.address_id,\n               EXTRACT(EPOCH FROM (x.t1 - x.t0)) / 3600.0 AS hours,\n               GREATEST(x.p0 - x.p1, 0)::float8 AS loss_km,\n               (GREATEST(x.r0 - x.r1, 0) * eff.e)::float8 AS loss_kwh\n        FROM (\n          SELECT d.end_date AS t0, LEAD(d.start_date) OVER w AS t1,\n                 d.end_rated_range_km AS r0,\n                 LEAD(d.start_rated_range_km) OVER w AS r1,\n                 d.end_${preferred_range}_range_km AS p0,\n                 LEAD(d.start_${preferred_range}_range_km) OVER w AS p1,\n                 COALESCE((d.outside_temp_avg\n                   + LEAD(d.outside_temp_avg) OVER w) / 2,\n                   d.outside_temp_avg) AS temp,\n                 d.end_geofence_id AS geofence_id,\n                 d.end_address_id AS address_id\n          FROM drives d\n          WHERE d.car_id = $car_id AND d.end_date IS NOT NULL\n          WINDOW w AS (ORDER BY d.start_date)) x\n        CROSS JOIN eff\n        WHERE x.t1 IS NOT NULL AND x.r0 IS NOT NULL AND x.r1 IS NOT NULL\n          AND x.t1 - x.t0 BETWEEN interval '1 hour' AND interval '30 days'\n          AND NOT EXISTS (\n            SELECT 1 FROM charging_processes c\n            WHERE c.car_id = $car_id AND c.start_date < x.t1\n              AND COALESCE(c.end_date, c.start_date) > x.t0))\nSELECT p.t1 AS time, m.* FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(loss_kwh) AS lost FROM park WHERE t0 >= p.t0 AND t0 < p.t1) m ORDER BY p.n",
+          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\neff AS (\n        SELECT COALESCE(derived, car_eff)::float8 AS e FROM (\n          SELECT ROUND((cp.charge_energy_added / NULLIF(cp.end_rated_range_km\n                   - cp.start_rated_range_km, 0))::numeric, 3) AS derived,\n                 COUNT(*) AS n, cars.efficiency AS car_eff\n          FROM cars\n          LEFT JOIN charging_processes cp ON cp.car_id = cars.id\n            AND cp.duration_min > 10 AND cp.end_battery_level <= 95\n            AND cp.start_rated_range_km IS NOT NULL\n            AND cp.end_rated_range_km IS NOT NULL\n            AND cp.charge_energy_added > 0\n          WHERE cars.id = $car_id\n          GROUP BY 1, 3 ORDER BY 2 DESC, 1 LIMIT 1) x),\npark AS (\n        SELECT x.t0, x.t1, x.temp, x.geofence_id, x.address_id,\n               EXTRACT(EPOCH FROM (x.t1 - x.t0)) / 3600.0 AS hours,\n               GREATEST(x.p0 - x.p1, 0)::float8 AS loss_km,\n               (GREATEST(x.r0 - x.r1, 0) * eff.e)::float8 AS loss_kwh\n        FROM (\n          SELECT d.end_date AS t0, LEAD(d.start_date) OVER w AS t1,\n                 d.end_rated_range_km AS r0,\n                 LEAD(d.start_rated_range_km) OVER w AS r1,\n                 d.end_${preferred_range}_range_km AS p0,\n                 LEAD(d.start_${preferred_range}_range_km) OVER w AS p1,\n                 COALESCE((d.outside_temp_avg\n                   + LEAD(d.outside_temp_avg) OVER w) / 2,\n                   d.outside_temp_avg) AS temp,\n                 d.end_geofence_id AS geofence_id,\n                 d.end_address_id AS address_id\n          FROM drives d\n          WHERE d.car_id = $car_id AND d.end_date IS NOT NULL\n          WINDOW w AS (ORDER BY d.start_date)) x\n        CROSS JOIN eff\n        WHERE x.t1 IS NOT NULL AND x.r0 IS NOT NULL AND x.r1 IS NOT NULL\n          AND x.t1 - x.t0 BETWEEN interval '1 hour' AND interval '30 days'\n          AND NOT EXISTS (\n            SELECT 1 FROM charging_processes c\n            WHERE c.car_id = $car_id AND c.start_date < x.t1\n              AND COALESCE(c.end_date, c.start_date) > x.t0)),\nr AS (SELECT p.n, p.t1 AS time, m FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(loss_kwh) AS lost FROM park WHERE t0 >= p.t0 AND t0 < p.t1) m)\nSELECT time, (m).* FROM r WHERE n = 2 OR EXISTS (\n  SELECT 1 FROM r WHERE n = 2 AND NOT (m IS NULL)) ORDER BY n",
           "refId": "A"
         }
       ],
@@ -1130,7 +1130,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/día"
               }
             ]
           },
@@ -1142,7 +1142,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/día"
               }
             ]
           },
@@ -1346,7 +1346,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\neff AS (\n        SELECT COALESCE(derived, car_eff)::float8 AS e FROM (\n          SELECT ROUND((cp.charge_energy_added / NULLIF(cp.end_rated_range_km\n                   - cp.start_rated_range_km, 0))::numeric, 3) AS derived,\n                 COUNT(*) AS n, cars.efficiency AS car_eff\n          FROM cars\n          LEFT JOIN charging_processes cp ON cp.car_id = cars.id\n            AND cp.duration_min > 10 AND cp.end_battery_level <= 95\n            AND cp.start_rated_range_km IS NOT NULL\n            AND cp.end_rated_range_km IS NOT NULL\n            AND cp.charge_energy_added > 0\n          WHERE cars.id = $car_id\n          GROUP BY 1, 3 ORDER BY 2 DESC, 1 LIMIT 1) x),\npark AS (\n        SELECT x.t0, x.t1, x.temp, x.geofence_id, x.address_id,\n               EXTRACT(EPOCH FROM (x.t1 - x.t0)) / 3600.0 AS hours,\n               GREATEST(x.p0 - x.p1, 0)::float8 AS loss_km,\n               (GREATEST(x.r0 - x.r1, 0) * eff.e)::float8 AS loss_kwh\n        FROM (\n          SELECT d.end_date AS t0, LEAD(d.start_date) OVER w AS t1,\n                 d.end_rated_range_km AS r0,\n                 LEAD(d.start_rated_range_km) OVER w AS r1,\n                 d.end_${preferred_range}_range_km AS p0,\n                 LEAD(d.start_${preferred_range}_range_km) OVER w AS p1,\n                 COALESCE((d.outside_temp_avg\n                   + LEAD(d.outside_temp_avg) OVER w) / 2,\n                   d.outside_temp_avg) AS temp,\n                 d.end_geofence_id AS geofence_id,\n                 d.end_address_id AS address_id\n          FROM drives d\n          WHERE d.car_id = $car_id AND d.end_date IS NOT NULL\n          WINDOW w AS (ORDER BY d.start_date)) x\n        CROSS JOIN eff\n        WHERE x.t1 IS NOT NULL AND x.r0 IS NOT NULL AND x.r1 IS NOT NULL\n          AND x.t1 - x.t0 BETWEEN interval '1 hour' AND interval '30 days'\n          AND NOT EXISTS (\n            SELECT 1 FROM charging_processes c\n            WHERE c.car_id = $car_id AND c.start_date < x.t1\n              AND COALESCE(c.end_date, c.start_date) > x.t0)),\nchg AS (\n        SELECT cp.id, cp.start_date, cp.end_date, cp.geofence_id,\n               cp.charge_energy_added::float8 AS added,\n               GREATEST(cp.charge_energy_used, cp.charge_energy_added)::float8\n                 AS used,\n               cp.cost::float8 AS cost, cp.duration_min,\n               cp.outside_temp_avg AS temp,\n               cp.start_battery_level AS soc0, cp.end_battery_level AS soc1,\n               COALESCE(g.name, a.name, a.road, a.city, 'Desconocido') AS place,\n               CASE WHEN k.is_dc THEN 'DC'\n                    WHEN cp.geofence_id IN ($home) THEN 'Home'\n                    ELSE 'Public AC' END AS kind\n        FROM charging_processes cp\n        LEFT JOIN geofences g ON g.id = cp.geofence_id\n        LEFT JOIN addresses a ON a.id = cp.address_id\n        LEFT JOIN LATERAL (\n          SELECT COALESCE(bool_or(fast_charger_present), false) AS is_dc\n          FROM charges WHERE charging_process_id = cp.id) k ON true\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added > 0),\nprice AS (\n        SELECT SUM(cost) / NULLIF(SUM(used), 0) AS p FROM chg WHERE cost > 0)\nSELECT p.t1 AS time, m.* FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(loss_kwh) * (SELECT p FROM price) AS \"cost__$currency\" FROM park WHERE t0 >= p.t0 AND t0 < p.t1) m ORDER BY p.n",
+          "rawSql": "WITH periods AS (\n        SELECT n, t0, t1 FROM (VALUES\n          (1, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC') - (($__timeTo()::timestamptz AT TIME ZONE 'UTC') - ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')), ($__timeFrom()::timestamptz AT TIME ZONE 'UTC')),\n          (2, ($__timeFrom()::timestamptz AT TIME ZONE 'UTC'), ($__timeTo()::timestamptz AT TIME ZONE 'UTC'))) v(n, t0, t1)),\neff AS (\n        SELECT COALESCE(derived, car_eff)::float8 AS e FROM (\n          SELECT ROUND((cp.charge_energy_added / NULLIF(cp.end_rated_range_km\n                   - cp.start_rated_range_km, 0))::numeric, 3) AS derived,\n                 COUNT(*) AS n, cars.efficiency AS car_eff\n          FROM cars\n          LEFT JOIN charging_processes cp ON cp.car_id = cars.id\n            AND cp.duration_min > 10 AND cp.end_battery_level <= 95\n            AND cp.start_rated_range_km IS NOT NULL\n            AND cp.end_rated_range_km IS NOT NULL\n            AND cp.charge_energy_added > 0\n          WHERE cars.id = $car_id\n          GROUP BY 1, 3 ORDER BY 2 DESC, 1 LIMIT 1) x),\npark AS (\n        SELECT x.t0, x.t1, x.temp, x.geofence_id, x.address_id,\n               EXTRACT(EPOCH FROM (x.t1 - x.t0)) / 3600.0 AS hours,\n               GREATEST(x.p0 - x.p1, 0)::float8 AS loss_km,\n               (GREATEST(x.r0 - x.r1, 0) * eff.e)::float8 AS loss_kwh\n        FROM (\n          SELECT d.end_date AS t0, LEAD(d.start_date) OVER w AS t1,\n                 d.end_rated_range_km AS r0,\n                 LEAD(d.start_rated_range_km) OVER w AS r1,\n                 d.end_${preferred_range}_range_km AS p0,\n                 LEAD(d.start_${preferred_range}_range_km) OVER w AS p1,\n                 COALESCE((d.outside_temp_avg\n                   + LEAD(d.outside_temp_avg) OVER w) / 2,\n                   d.outside_temp_avg) AS temp,\n                 d.end_geofence_id AS geofence_id,\n                 d.end_address_id AS address_id\n          FROM drives d\n          WHERE d.car_id = $car_id AND d.end_date IS NOT NULL\n          WINDOW w AS (ORDER BY d.start_date)) x\n        CROSS JOIN eff\n        WHERE x.t1 IS NOT NULL AND x.r0 IS NOT NULL AND x.r1 IS NOT NULL\n          AND x.t1 - x.t0 BETWEEN interval '1 hour' AND interval '30 days'\n          AND NOT EXISTS (\n            SELECT 1 FROM charging_processes c\n            WHERE c.car_id = $car_id AND c.start_date < x.t1\n              AND COALESCE(c.end_date, c.start_date) > x.t0)),\nchg AS (\n        SELECT cp.id, cp.start_date, cp.end_date, cp.geofence_id,\n               cp.charge_energy_added::float8 AS added,\n               GREATEST(cp.charge_energy_used, cp.charge_energy_added)::float8\n                 AS used,\n               cp.cost::float8 AS cost, cp.duration_min,\n               cp.outside_temp_avg AS temp,\n               cp.start_battery_level AS soc0, cp.end_battery_level AS soc1,\n               COALESCE(g.name, a.name, a.road, a.city, 'Desconocido') AS place,\n               CASE WHEN k.is_dc THEN 'DC'\n                    WHEN cp.geofence_id IN ($home) THEN 'Home'\n                    ELSE 'Public AC' END AS kind\n        FROM charging_processes cp\n        LEFT JOIN geofences g ON g.id = cp.geofence_id\n        LEFT JOIN addresses a ON a.id = cp.address_id\n        LEFT JOIN LATERAL (\n          SELECT COALESCE(bool_or(fast_charger_present), false) AS is_dc\n          FROM charges WHERE charging_process_id = cp.id) k ON true\n        WHERE cp.car_id = $car_id AND cp.end_date IS NOT NULL\n          AND cp.charge_energy_added > 0),\nprice AS (\n        SELECT SUM(cost) / NULLIF(SUM(used), 0) AS p FROM chg WHERE cost > 0),\nr AS (SELECT p.n, p.t1 AS time, m FROM periods p\nCROSS JOIN LATERAL (SELECT SUM(loss_kwh) * (SELECT p FROM price) AS \"cost__$currency\" FROM park WHERE t0 >= p.t0 AND t0 < p.t1) m)\nSELECT time, (m).* FROM r WHERE n = 2 OR EXISTS (\n  SELECT 1 FROM r WHERE n = 2 AND NOT (m IS NULL)) ORDER BY n",
           "refId": "A"
         }
       ],
@@ -1440,7 +1440,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/día"
               }
             ]
           },
@@ -1452,7 +1452,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/día"
               }
             ]
           },
@@ -1764,7 +1764,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/día"
               }
             ]
           },
@@ -1776,7 +1776,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/día"
               }
             ]
           },
@@ -2150,7 +2150,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/día"
               }
             ]
           },
@@ -2162,7 +2162,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/día"
               }
             ]
           },
@@ -2470,7 +2470,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/día"
               }
             ]
           },
@@ -2482,7 +2482,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/día"
               }
             ]
           },
@@ -2784,7 +2784,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/día"
               }
             ]
           },
@@ -2796,7 +2796,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/día"
               }
             ]
           },
@@ -3104,7 +3104,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "km/day"
+                    "value": "suffix: km/día"
                   }
                 ]
               },
@@ -3116,7 +3116,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "mi/day"
+                    "value": "suffix: mi/día"
                   }
                 ]
               },

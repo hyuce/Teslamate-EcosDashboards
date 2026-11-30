@@ -5,6 +5,15 @@ All notable changes to the TeslaMate Ecos Dashboards are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-11-30
+
+### Fixed
+- **Headline numbers no longer show the previous period's value** when the selected period has no data. With a short range such as "Last 24 hours" and no charge or drive in it, twelve panels on Overview, Charging, Range and Parking loss showed the figure of the period before as if it were current; they now show their "no data" text.
+- **Clicking a headline number on Overview keeps your selections.** The link used to carry only the car and the time range, so currency, home geofences and reference capacity fell back to their defaults; it now carries every variable, like the navigation bar.
+- **Units are translated**: "km/day", "mi/day" and "kWh/year" now appear in the dashboard's language.
+- **Daily use → Charging habits** shows 0% instead of an empty tile when the car never stood below 20% or above 90%, or never used DC charging; the DC share on the Battery report does the same.
+- **Range estimate** ignores input that is not a number instead of showing a database error.
+
 ## [3.0.0] - 2026-11-23
 
 A redesign in response to user feedback that v2 was cluttered and hard to use. v2 stays on the `v2` branch.

@@ -490,7 +490,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -502,7 +502,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -800,7 +800,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -812,7 +812,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -1111,7 +1111,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -1123,7 +1123,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -1422,7 +1422,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -1434,7 +1434,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -1746,7 +1746,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -1758,7 +1758,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -2126,7 +2126,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -2138,7 +2138,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -2440,7 +2440,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -2452,7 +2452,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -2754,7 +2754,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -2766,7 +2766,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -3068,7 +3068,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -3080,7 +3080,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
@@ -3383,7 +3383,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "km/day"
+                "value": "suffix: km/Tag"
               }
             ]
           },
@@ -3395,7 +3395,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "mi/day"
+                "value": "suffix: mi/Tag"
               }
             ]
           },
